@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 dIHlHIb
 # Developed with AI assistance.
-"""Build in a temporary directory and check both results and IEEE flags."""
+"""Test results, IEEE flags, rounding modes and errno with CORE_MATH_SUPPORT_ERRNO enabled."""
 import argparse
 import gzip
 import os
@@ -18,7 +18,7 @@ src = root / "src/binary32/rootn"
 tests = root / "tests"
 data = tests / "data"
 parser = argparse.ArgumentParser()
-parser.add_argument("--lean", metavar="LEAN", help="also check the arithmetic model with Lean 4.19")
+parser.add_argument("--lean", metavar="LEAN", help="also check the conditional rounding proof and certificates with Lean 4.19.0")
 parser.add_argument("--glibc-reference", type=Path, help="glibc 2.44 math/auto-libm-test-out-rootn")
 args = parser.parse_args()
 
@@ -76,5 +76,4 @@ with tempfile.TemporaryDirectory(prefix="rootnf-check-") as tmp:
         if code != int(mutate):
             sys.exit(f"Unexpected interval test status {code} for mutation={mutate}")
     if args.lean:
-        run([args.lean, "-o", work/"PowerInterval.olean", root/"proof/PowerInterval.lean"], cwd=root, check=True)
-        run([args.lean, "-o", work/"LargeDegree.olean", root/"proof/LargeDegree.lean"], cwd=root, check=True)
+        run([sys.executable, "-B", root/"proof/check.py", "--lean", args.lean], cwd=root, check=True)

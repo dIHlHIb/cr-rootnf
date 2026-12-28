@@ -14,6 +14,67 @@ Gladman and colleagues report a largest known error of 1.84 ulp for glibc 2.44's
 - For positive finite `x` other than 1 and 2 ≤ |n| ≤ 2³², the data include all 278,559 exact pairs and the 2,855 inexact pairs selected by the scanner. It uses a numerical cutoff of 2⁻⁵⁰. After allowing for the scanner's error, the list covers every pair whose true logarithmic gap is at most 2⁻⁵¹. [Worst cases and coverage](worstcases/SCAN.md)
 - Under the assumptions in the search report, the first 128-bit interval decides every input that reaches the integer comparison.
 
+## Lean proof and its assumptions
+
+Run the following from the repository root with Lean 4.19.0 and Python 3.9+
+on the search path. Only Std and the Python standard library are needed.
+
+```sh
+python3 -B proof/check.py
+```
+
+[RootClaim](proof/Root/Claim.lean) quantifies over all binary32 input words,
+all signed 64-bit degrees and the four rounding modes. It requires a 32-bit
+result satisfying [Correct](proof/Root/Spec.lean) and a decision in the first
+128-bit attempt for inputs to the comparison. A call may skip the comparison.
+The specification uses integer powers to locate the exact root relative to
+adjacent floats and midpoints. It specifies NaNs by class only.
+
+[crRootnf_of_coverage](proof/Root/Coverage.lean) proves this claim for the
+[executable model](proof/Root/Model.lean) under three explicit hypotheses.
+
+* **PlatformOK** assumes correctly rounded square root and reciprocal.
+* **FastPathBound** assumes that the exact root is strictly between
+  `y(1 − 2⁻⁴²)` and `y(1 + 2⁻⁴²)` for the model's positive binary64
+  approximation `y`. The [fast-path analysis](proof/fast-path.md) is
+  partly formalized as described below.
+* **ScanCoverage** assumes completeness of the [scan](worstcases/SCAN.md)
+  for the relevant grid range. Every unequal pair of comparison operands
+  whose larger-to-smaller ratio is at most `1 + 2⁻⁵²` must occur in the
+  inexact candidate list, with the actual grid word. This threshold lies
+  inside the reported logarithmic cutoff. The 201 billion search iterations,
+  their error analysis and the conversion of that cutoff are outside Lean.
+
+The [more detailed theorem](proof/Root/Estimates.lean)
+`crRootnf_of_estimates` splits the approximation hypothesis into
+`LogEstimate` and `ExpEstimate` with a common intermediate reference
+for 2ᵗ in units of 2⁻¹⁰⁷⁴. Lean checks the relative error of each rounding
+to 53 bits in the model. It verifies the 128 reciprocal cells and proves
+that the logarithm residual is exact with |r| ≤ 0.003892 for every
+mantissa. It proves that subtracting the nearest multiple of 1/64 is
+exact with |f| ≤ 1/128. It combines relative bounds of 2⁻⁴³ and 2⁻⁴⁴
+into the bound above. Constructing the common reference, bounding t,
+and proving the polynomial, coefficient, reciprocal and transcendental
+error estimates remain by hand.
+
+The kernel checks the **individual 128-bit decisions** for all 2,855 inexact
+candidate triples in [Candidates.lean](proof/Root/Candidates.lean). It
+also proves the interval loop's soundness, the error bound used for unlisted
+triples and the exact-equality case at arbitrary degrees in range.
+[crRootnf_correct](proof/Root/Main.lean) gives an alternative using the
+uniform separation hypothesis `ScanGap` in place of candidate coverage.
+The rest of the proof covers exact table hits, the guard, both shortcuts
+near one, sign and cast including ties, signed zeros, infinity, NaN and
+domain errors. The check compares generated constants with the C headers
+and the candidate triples with the archived scan files.
+
+The proof does not establish equivalence to compiled C, binary64 exponent
+range safety, the limb implementation, exception flags or `errno`. In
+particular, soundness of successful exact lookups does not imply that all
+exact roots avoid inexact operations. Add `--compare` for a separate test
+of the model against C in all four modes, omitting the two platform
+operations. This test requires a C compiler.
+
 ## Prior work
 
 GNU MPFR already computes correctly rounded roots of signed integer degree at a caller-selected precision. Revy studied correctly rounded roots for a fixed degree, including binary32 examples. Lefèvre published hard-to-round binary64 roots for degrees −180 through −2 and 3 through 5188. This implementation takes the degree at run time. Its binary32 search covers 2 ≤ |n| ≤ 2³², and a separate bound handles larger degrees. [MPFR](https://www.mpfr.org/mpfr-4.2.0/) · [Revy, Chapter 3](https://perso.univ-perp.fr/guillaume.revy/publications/files/pdf/Revy09.pdf) · [Lefèvre, slides 19–20](https://www.vinc17.net/research/slides/tamadi2013-10.pdf#page=19)
@@ -38,8 +99,8 @@ The tests need Python 3.9 or later, GMP, and MPFR 4.2.0 or later with their deve
 ./verify
 ```
 
-The tests check result bits, floating-point exception flags, preservation of the caller's rounding mode and `errno`. They also deliberately break the interval multiplication and check that the tests detect it. To run the two Lean 4.19.0 proofs and print their axioms, use `./verify --lean /path/to/lean`. To check the 824 binary32 rows from glibc 2.44, add `--glibc-reference /path/to/glibc-2.44/math/auto-libm-test-out-rootn`. The test driver accepts `MPFR_CFLAGS` and `MPFR_LIBS` if pkg-config cannot locate the libraries.
+The tests check result bits, floating-point exception flags, preservation of the caller's rounding mode and `errno`. They also deliberately break the interval multiplication and check that the tests detect it. To include all the Lean 4.19.0 proofs and print their axioms, use `./verify --lean lean`. To check the 824 binary32 rows from glibc 2.44, add `--glibc-reference /path/to/glibc-2.44/math/auto-libm-test-out-rootn`. The test driver accepts `MPFR_CFLAGS` and `MPFR_LIBS` if pkg-config cannot locate the libraries.
 
-The [independent C and MPFR tests](tests/independent/README.md) recorded 5,216,384 calls in four modes with zero mismatches on an Apple M4. The [independent search tools](worstcases/audit/README.md) regenerate selected degree ranges, all 278,559 non-unit positive exact cases and the bounds on the two smallest distances. The Lean files prove properties of the integer interval algorithm and the large-degree cutoff. The fast-path error estimate and the full search use numerical arguments and executable checks. The search measures the distance to both floats and the midpoints between them, so its separation bound covers directed rounding as well as rounding to nearest.
+The [independent C and MPFR tests](tests/independent/README.md) recorded 5,216,384 calls in four modes with zero mismatches on an Apple M4. The [independent search tools](worstcases/audit/README.md) regenerate selected degree ranges, all 278,559 non-unit positive exact cases and the bounds on the two smallest distances. The conditional Lean proof above includes the integer interval algorithm and the large-degree cutoff. The fast-path error estimate and the full search use numerical arguments and executable checks. The search measures the distance to both floats and the midpoints between them, so its separation bound covers directed rounding as well as rounding to nearest.
 
 By dIHlHIb. AI systems wrote and reviewed the implementation, tests and proof material. No human has reviewed this work. The code is available under the [MIT license](LICENSE).

@@ -2,6 +2,18 @@
 
 This derivation applies to the floating-point expressions in [rootnf.c](../src/binary32/rootn/rootnf.c). It assumes binary32 and binary64 with dynamic rounding, correctly rounded fused multiply-add, no reassociation and no implicit contraction. The table checker uses 90-digit Decimal arithmetic. [Table checker](../tests/check_tables.py)
 
+Lean proves the single-operation bound in the dyadic model and the exact
+logarithm range reduction in [Reduction.lean](Root/Reduction.lean). It proves
+the small exponential argument bound and exact subtraction in
+[Residual.lean](Root/Residual.lean). The [composition theorem](Root/Estimates.lean)
+assumes two numerical estimates with an intermediate reference A(t) for
+2ᵗ. One possible choice is rounding 2ᵗ to units of 2⁻¹⁰⁷⁴. The log estimate
+uses relative error 2⁻⁴³ with respect to that reference. The exponential
+estimate uses 2⁻⁴⁴ with respect to the computed magnitude. The derivation
+below motivates these bounds. The analytic estimates and the link from
+C to the model are outside Lean. See the [proof assumptions](../README.md#lean-proof-and-its-assumptions)
+for how the 2⁻⁴² bound enters the rounding proof.
+
 For a positive finite magnitude and `2 ≤ |n| < 2^32`, write the magnitude as `m·2^e`. Here `1 ≤ m < 2`, `−149 ≤ e ≤ 127` and conversion of the integer n to double is exact. Intermediate floating-point arithmetic is normal or zero. In any IEEE rounding direction each rounded operation on a normal result has relative error at most `u = 2^-52`.
 
 1. The table reciprocals are integer multiples of `2^-20`. Hence `m·inv` and subtraction of 1 are exact. The checker bounds `|r| ≤ 0.003892` over both endpoints of every table cell. The omitted log series contributes less than `2^-57`. The omitted exponential series on `|f| ≤ 1/128` contributes less than `2^-54`. The checker also compares the table components and coefficients used by the code with 90-digit Decimal values, with a tolerance of `2^-52`.

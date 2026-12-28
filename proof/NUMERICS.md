@@ -30,4 +30,16 @@ Put K = 2³². Both X and its reciprocal lie in [2⁻¹⁴⁹, 2¹⁴⁹] for ev
 
 ## Formal coverage
 
-Lean models nonnegative fractions by integer numerator and positive denominator. It allows separate truncation units at the two endpoints at each multiplication. It proves enclosure for arbitrary multiplier bits, strict comparison soundness, the natural-number significand bound, the degree bound for exact odd powers, and the error-factor count of the squaring schedule. It does not model C memory, the limb implementation, IEEE-754 expressions, the compiler or the entire library API. Tests separately compare the C checker with MPFR at several precisions. [Lean source](PowerInterval.lean)
+The independent proof in [PowerInterval.lean](PowerInterval.lean) models nonnegative fractions by integer numerator and positive denominator. It allows separate truncation units at the two endpoints at each multiplication. It proves enclosure for arbitrary multiplier bits, strict comparison soundness, the natural-number significand bound, the degree bound for exact odd powers, and the error-factor count of the squaring schedule. It does not model C memory, the limb implementation, IEEE-754 expressions, the compiler or the entire library API. Tests separately compare the C checker with MPFR at several precisions.
+
+[The word model](Root/Coverage.lean) combines the guarded cast, exact
+lookup soundness, large-degree cutoff and power intervals. Under the
+[three hypotheses in the README](../README.md#lean-proof-and-its-assumptions)
+it proves correct result words in all four modes. For any input reaching
+the integer comparison, the first 128-bit attempt decides. The kernel
+checks the individual decisions for the 2,855 inexact triples. Coverage of
+the grid remains a search assumption.
+
+The model covers exceptional return values. The C tests separately check
+exception flags and `errno` with `CORE_MATH_SUPPORT_ERRNO` enabled.
+The Lean theorem covers neither of those side effects.
