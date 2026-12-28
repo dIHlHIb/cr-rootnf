@@ -26,3 +26,5 @@ For a full replay, follow [the scanner instructions](../SCAN.md). After all work
 ```sh
 python3 worstcases/audit/compare_replay.py worstcases worstcases/scan
 ```
+
+By dIHlHIb. AI systems wrote this work. No human has reviewed it.

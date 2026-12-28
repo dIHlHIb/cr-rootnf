@@ -32,3 +32,5 @@ This harness was written separately from the tests in `tests/` and shares no cod
   The worst cases occur at |n| = 2 and 3 with subnormal x or x near FLT_MAX.
 
 **Positive control.** Changing one result by one ulp, dropping an inexact flag, setting a spurious errno, or raising inexact on an exact case was reported in each case.
+
+By dIHlHIb. AI systems wrote this work. No human has reviewed it.

@@ -1,6 +1,8 @@
 # Correctly rounded nth roots in binary32
 
-`cr_rootnf(x, n)` takes a single-precision number and a signed 64-bit degree. It returns the nth root rounded in the caller's current IEEE 754 rounding mode. For example, the cube root of `0x1p-126f` is exactly `0x1p-42f`. This implementation returns that value in all four modes and leaves the inexact flag clear.
+`cr_rootnf(x, n)` takes a single-precision number and a signed 64-bit degree. For finite `x` and nonzero `n`, it rounds the real nth root in the caller's IEEE 754 mode when `x` is positive, when `x` is negative and `n` is odd, or when `x` is zero and `n` is positive. Degree zero raises invalid, as does a negative nonzero input (including −∞) with even degree. Zero with negative degree raises divide-by-zero. The [fast-path proof](proof/fast-path.md) assumes binary32 and binary64 with dynamic rounding, correctly rounded fused multiply-add, no reassociation and no implicit contraction.
+
+For example, the cube root of `0x1p-126f` is exactly `0x1p-42f`. This implementation returns that value in all four modes and leaves the inexact flag clear.
 
 Most inputs need a binary64 approximation and a cast to float. When the approximation is close to a rounding boundary, the function raises the boundary to an integer power and compares it with the input. A search over about 201 billion grid-point and degree pairs found the closest nonzero logarithmic gap at `x = 0x1.153bfcp+46f`, `n = 8649606`. Even there, the first 128-bit interval comparison suffices. The [search report](worstcases/SCAN.md) gives the assumptions, error bounds and worst cases. The [implementation notes](proof/NUMERICS.md) explain the separate treatment of exact results, large degrees and exceptional inputs.
 
@@ -8,7 +10,7 @@ Most inputs need a binary64 approximation and a cast to float. When the approxim
 
 Gladman and colleagues report a largest known error of 1.84 ulp for glibc 2.44's `rootnf` in round-to-nearest mode, at `x = 0x1.05986cp-123f`, `n = 15`. Glibc is the only library with a binary32 `rootn` result in their comparison. [August 2026 accuracy report, Tables 1 and 2](https://members.loria.fr/PZimmermann/papers/accuracy.pdf#page=4).
 
-- `cr_rootnf` rounds in all four modes and handles the IEEE exception flags and `errno`.
+- `cr_rootnf` rounds in all four modes and handles the IEEE exception flags. It sets `errno` only with `CORE_MATH_SUPPORT_ERRNO`, enabled by the supplied Makefile.
 - For positive finite `x` other than 1 and 2 ≤ |n| ≤ 2³², the data include all 278,559 exact pairs and the 2,855 inexact pairs selected by the scanner. It uses a numerical cutoff of 2⁻⁵⁰. After allowing for the scanner's error, the list covers every pair whose true logarithmic gap is at most 2⁻⁵¹. [Worst cases and coverage](worstcases/SCAN.md)
 - Under the assumptions in the search report, the first 128-bit interval decides every input that reaches the integer comparison.
 
@@ -40,4 +42,4 @@ The tests check result bits, floating-point exception flags, preservation of the
 
 The [independent C and MPFR tests](tests/independent/README.md) recorded 5,216,384 calls in four modes with zero mismatches on an Apple M4. The [independent search tools](worstcases/audit/README.md) regenerate selected degree ranges, all 278,559 non-unit positive exact cases and the bounds on the two smallest distances. The Lean files prove properties of the integer interval algorithm and the large-degree cutoff. The fast-path error estimate and the full search use numerical arguments and executable checks. The search measures the distance to both floats and the midpoints between them, so its separation bound covers directed rounding as well as rounding to nearest.
 
-AI systems wrote and reviewed the implementation, tests and proof material. The code is available under the [MIT license](LICENSE).
+By dIHlHIb. AI systems wrote and reviewed the implementation, tests and proof material. No human has reviewed this work. The code is available under the [MIT license](LICENSE).
